@@ -2,11 +2,11 @@
 
 Библиотека из первой работы дополнена REST API. Сохранены три слоя: JavaBeans Author и Book с JPA, бизнес-операции в EJB LibraryService и веб-слой. У автора есть имя, страна и год рождения, у книги - название, год, цена, остаток и автор.
 
-## Выбор технологии
+## Почему JAX-RS
 
-JAX-RS описывает REST-ресурсы аннотациями @Path, @GET, @POST, @PUT и @DELETE; реализацию предоставляет WildFly. Spring REST строится на контроллерах Spring MVC с @RestController и HTTP-сопоставлениями и удобно продолжает приложение на Spring.
+В JAX-RS путь к ресурсу задаёт `@Path`, а действие - `@GET`, `@POST`, `@PUT` или `@DELETE`. В Spring MVC для этого используют `@RestController` и аннотации вроде `@GetMapping`.
 
-Выбран JAX-RS, потому что продолжается первая работа на Jakarta EE: EJB, EntityManager и сервер WildFly уже используются. Переход на Spring для этой версии потребовал бы перенести управление компонентами и транзакциями. Spring REST был бы естественным выбором при продолжении второй работы. Отдельный Spring-контейнер здесь не нужен.
+Для этой работы выбран JAX-RS. Он входит в WildFly, на котором работает каталог из первой ЛР. REST-ресурс `Api` вызывает те же методы `LibraryService`, что и формы.
 
 ## API
 
@@ -58,7 +58,7 @@ DTO AuthorData и BookData используются и для JSON-B, и для 
 - /library/view/authors - просмотр авторов через XSL.
 - /library/ui - формы добавления, изменения и удаления.
 
-XSL показывает свойства объектов и ссылки на карточки, автора книги и оба списка. Режим /view нужен браузерам, в которых клиентское XSLT-преобразование недоступно. Он дополняет XML-ответы с xml-stylesheet, а не заменяет их.
+XSL показывает свойства объектов и ссылки на карточки, автора книги и оба списка. Режим /view нужен браузерам, в которых клиентское XSLT-преобразование недоступно.
 
 ## Сборка и запуск на Windows
 
@@ -92,7 +92,7 @@ xcopy "%WILDFLY_HOME%\standalone\configuration" "%JBOSS_BASE_DIR%\configuration"
 4. Запустите сервер в этом же окне:
 
 ```bat
-"%WILDFLY_HOME%\bin\standalone.bat" -Djboss.socket.binding.port-offset=10300 -b 127.0.0.1 -bmanagement 127.0.0.1
+"%WILDFLY_HOME%\bin\standalone.bat" "-Djboss.server.base.dir=%JBOSS_BASE_DIR%" -Djboss.socket.binding.port-offset=10300 -b 127.0.0.1 -bmanagement 127.0.0.1
 ```
 
 5. В другом окне cmd.exe задайте WILDFLY_HOME и из папки работы подключитесь к CLI. Локальное подключение использует механизм local authentication WildFly:
@@ -110,9 +110,9 @@ data-source add --name=LibraryDS --jndi-name=java:/jdbc/LibraryDS --driver-name=
 deploy target/library.war
 ```
 
-Источник данных и deployment сохраняются. При следующем запуске достаточно задать WILDFLY_HOME и JBOSS_BASE_DIR и запустить сервер, как в шаге 4. Для обновления WAR после сборки используйте в CLI deploy target/library.war --force. Для остановки - shutdown в CLI. Рабочие данные сохраняются при перезапуске. При переносе используйте тот же файл БД и согласуйте путь JDBC.
+Для повторного запуска задайте `WILDFLY_HOME` и `JBOSS_BASE_DIR` и выполните шаг 4. Для обновления приложения выполните в CLI `deploy target/library.war --force`, для остановки сервера - `shutdown`.
 
-6. Откройте http://localhost:18380/library/ui или один из адресов API выше. Развёртывание выполняется средствами сервера.
+6. Откройте http://localhost:18380/library/ui или один из адресов API выше.
 
 Пример запроса в cmd.exe с заголовками и ответом JSON:
 
@@ -121,26 +121,3 @@ curl.exe -i -H "Accept: application/json" http://localhost:18380/library/api/boo
 ```
 
 Для проверки XML замените заголовок на Accept: application/xml. Для POST/PUT удобно сохранить JSON или XML в UTF-8 файл и передать его curl.exe параметром --data-binary @имя-файла с соответствующим Content-Type.
-
-## Соответствие заданию
-
-1. JAX-RS и Spring REST сопоставлены выше; выбор JAX-RS объяснён продолжением первой работы.
-2. Сохранены модели, бизнес-слой и операции каталога; REST API описан таблицей.
-3. Обе сущности доступны на чтение и изменение в JSON и XML, форматы входа и выхода выбираются независимо.
-4. library.xsl находится в статической части веб-приложения и содержит вывод свойств и навигацию.
-5. XmlSupport добавляет xml-stylesheet в начало XML-ответов, включая прикладные ошибки, возвращаемые в XML.
-6. Сервер, JPA, EJB, REST, формы и XSL работают совместно с файловой H2.
-
-## Файлы
-
-- domain - сущности Author и Book, проверки Rules.
-- ee/LibraryService.java - бизнес-операции и транзакции EJB.
-- ee/Api.java - REST-ресурсы и DTO.
-- ee/PayloadReader.java - чтение JSON/XML.
-- ee/XmlSupport.java - запись XML, выбор формата и обработка бизнес-ошибок.
-- ee/LibraryServlet.java и view/Html.java - формы каталога.
-- ee/XmlViewServlet.java - серверное применение XSL.
-- META-INF/persistence.xml - JPA и источник данных.
-- database.sql - создание и начальное заполнение базы.
-
-Java находится в src/main/java/edu/masters, конфигурация JPA - в src/main/resources, HTML и XSL - в src/main/webapp. Для ручной проверки создайте автора и книгу, прочитайте их в обоих форматах, измените, проверьте XSL-ссылки и сохранность после перезапуска, затем удалите книгу и автора.
